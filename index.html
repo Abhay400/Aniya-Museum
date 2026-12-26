@@ -1,0 +1,170 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex"><title>Aniya’s Museum</title>
+<link href="https://fonts.googleapis.com/css2?family=Parisienne&family=Lora&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#241a33;font-family:Lora,serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+.o{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff3e6;background:rgba(36,26,51,.93)}
+h1{font:400 clamp(44px,11vw,84px) Parisienne,cursive;margin:0 0 12px;color:#f6c6a8}
+button{font:18px Lora,serif;border:0;border-radius:30px;padding:12px 30px;background:#f6c6a8;color:#241a33}
+#msg{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(86vw,440px);padding:14px 18px;border-radius:14px;background:#fff3e6;color:#4a1f3d;text-align:center;font-size:16px;line-height:1.5;display:none;pointer-events:none}
+#joy{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));margin-left:-60px;width:120px;height:120px;border-radius:50%;background:#fff3e633;border:2px solid #fff3e699;touch-action:none}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#f6c6a8}
+#view img{max-width:92vw;max-height:68vh;border:8px solid #c9a24b}
+#view p{max-width:440px;font-size:18px}
+</style></head><body>
+<div id="count" style="position:fixed;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));color:#fff3e6;font-size:18px">♥ 0 / 7</div>
+<div id="end" class="o" style="display:none;z-index:2"><h1>Happy Birthday, Aniya</h1><p style="max-width:440px;font-size:18px;line-height:1.6"></p><button>Keep exploring</button></div>
+<div id="msg"></div><div id="joy"><div id="knob"></div></div>
+<div id="view" class="o" style="display:none"><img alt="Photo of Aniya"><p></p><button>Back to the museum</button></div>
+<div id="start" class="o"><h1>Aniya’s Museum</h1><p>Every frame in here is you.<br>Use the joystick to walk in. Tap a photo to see it closely.<br>Find all 7 hidden hearts for a surprise.</p><button>Open the doors</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="photos.js"></script>
+<script>
+// Edit your messages here (the key is the photo's original file number)
+const MSG={
+11598:"Even the cat knows you're the best place to cuddle up.",
+14069:"One mirror, one Aniya, and my whole day gets better.",
+14381:"Blessed, beautiful, and somehow mine.",
+14721:"That sleepy smile is my favourite kind of sunshine.",
+16972:"Two softest hearts in one picture.",
+18215:"Even through a screen, you feel like home.",
+18653:"Grace looks like you, turning away for just a second.",
+20390:"The coffee was good. The view across the table was better.",
+20796:"You glow without even trying.",
+20895:"That look. I never stand a chance.",
+21207:"Any angle, any day, I'd choose you.",
+21941:"Simple day, simple selfie, completely beautiful.",
+22125:"My world tilts a little when you're in it.",
+22374:"The cutest puppy I have ever wanted to kiss.",
+22744:"Silly looks perfect on you.",
+24516:"All those little hearts, and they're still not enough.",
+24570:"Sunglasses on, and you still outshine the sun.",
+25022:"Your softness is one of the loveliest things about you.",
+26026:"You in red, and I forget what I was saying.",
+26046:"Main character, no audition needed.",
+26298:"I could look into these eyes all evening.",
+27330:"Looking down at us like the sweetest sky.",
+28260:"Your quiet smile is my favourite secret.",
+28297:"Right next to you is my favourite seat.",
+28405:"Blue sky, and my whole world in one frame.",
+28448:"A thousand little moments, and I want a thousand more.",
+};
+const T=THREE,scene=new T.Scene();scene.background=new T.Color(0x3a2a55);scene.fog=new T.Fog(0x3a2a55,30,75);
+const cam=new T.PerspectiveCamera(60,1,.1,200),R=new T.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(R.domElement);
+function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?75:60;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+scene.add(new T.HemisphereLight(0xfff0e0,0x554466,.95));
+const sun=new T.DirectionalLight(0xffddbb,.35);sun.position.set(5,12,15);scene.add(sun);
+const mat=c=>new T.MeshLambertMaterial({color:c});
+function add(geo,m,x,y,z,p=scene){const o=new T.Mesh(geo,typeof m=='number'?mat(m):m);o.position.set(x,y,z);p.add(o);return o}
+const box=(w,h,d,c,x,y,z,p)=>add(new T.BoxGeometry(w,h,d),c,x,y,z,p);
+const END=-72;
+// grounds, floor, carpet, walls
+box(60,.2,40,0x4f7a55,0,-.15,20);box(3.6,.2,30,0xd8c3a5,0,-.1,15);
+box(12,.2,-END,0x8a5a44,0,-.1,END/2);box(2.6,.02,-END-4,0x8e2445,0,.02,END/2);
+for(const s of[-1,1]){box(.3,5,-END,0xf2e3d5,s*6.15,2.5,END/2);box(.4,.5,-END,0xc9a24b,s*6,.25,END/2)}
+box(12.6,5,.3,0x2c2140,0,2.5,END);
+// entrance
+const front=new T.Group();scene.add(front);
+for(const s of[-1,1]){box(8,6,.5,0xead7c3,s*6,3,0,front);
+ for(const x of[2.3,5,8]){add(new T.CylinderGeometry(.32,.38,5,16),0xfff6ea,s*x,2.5,.8,front)}
+ for(let z=4;z<20;z+=5){add(new T.CylinderGeometry(.08,.08,2),0x333333,s*3,1,z);add(new T.SphereGeometry(.22),new T.MeshBasicMaterial({color:0xffdf9e}),s*3,2.1,z)}}
+box(4,2,.5,0xead7c3,0,5,0,front);box(20,.5,2,0xfff6ea,0,6.2,.4,front);
+const roof=add(new T.ConeGeometry(8,2.4,4),0xc97b63,0,7.6,0,front);roof.rotation.y=Math.PI/4;roof.scale.z=.2;
+const c=document.createElement('canvas');c.width=1024;c.height=192;
+const sign=new T.CanvasTexture(c);
+function drawSign(){const g=c.getContext('2d');g.fillStyle='#4a1f3d';g.fillRect(0,0,1024,192);g.fillStyle='#f6c6a8';g.font='120px Parisienne, cursive';g.textAlign='center';g.textBaseline='middle';g.fillText('Aniya’s Museum',512,100);sign.needsUpdate=true}
+drawSign();document.fonts.load('120px Parisienne').then(drawSign);
+add(new T.PlaneGeometry(8,1.5),new T.MeshBasicMaterial({map:sign}),0,5,1.05,front);
+// photos
+const frames=[];
+Object.keys(PHOTOS).forEach((id,i)=>{const s=i%2?1:-1,z=-5-Math.floor(i/2)*4,g=new T.Group();
+ g.position.set(s*5.95,2.1,z);g.rotation.y=-s*Math.PI/2;scene.add(g);
+ const img=new Image(),o={g,id,x:s*5.95,z};
+ img.onload=()=>{let h=2.4,w=h*img.width/img.height;if(w>3){w=3;h=w*img.height/img.width}
+  const t=new T.Texture(img);t.minFilter=T.LinearFilter;t.needsUpdate=true;
+  box(w+.24,h+.24,.08,0xc9a24b,0,0,0,g);
+  add(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t}),0,0,.05,g).userData.f=o};
+ img.src=PHOTOS[id];frames.push(o)});
+// video corner and bench
+const vid=document.createElement('video');vid.src='video.mp4';vid.loop=true;vid.playsInline=true;vid.preload='auto';
+const vt=new T.VideoTexture(vid);vt.minFilter=T.LinearFilter;
+box(2.9,4.7,.1,0xc9a24b,0,2.5,END+.2);
+add(new T.PlaneGeometry(2.6,4.6),new T.MeshBasicMaterial({map:vt}),0,2.5,END+.27);
+const BZ=-65;
+box(3,.2,.9,0x6b3f2a,0,.6,BZ);box(3,.7,.15,0x6b3f2a,0,1.05,BZ+.5);
+for(const s of[-1.3,1.3])box(.15,.6,.8,0x333333,s,.3,BZ);
+// the girl
+const girl=new T.Group(),skin=0xf0c3a0,hair=0x241410;scene.add(girl);
+add(new T.ConeGeometry(.45,1,20),0xc2305f,0,1.15,0,girl);
+add(new T.CylinderGeometry(.17,.22,.45,12),0xc2305f,0,1.55,0,girl);
+add(new T.SphereGeometry(.27,20,16),skin,0,2.02,0,girl);
+add(new T.SphereGeometry(.3,20,16),hair,0,2.08,.05,girl);
+box(.5,.75,.16,hair,0,1.75,.24,girl);
+for(const s of[-.09,.09])add(new T.SphereGeometry(.03),hair,s,2.04,-.26,girl);
+function limb(x,y,len,r,c){const p=new T.Group();p.position.set(x,y,0);girl.add(p);add(new T.CylinderGeometry(r,r*.8,len,10),c,0,-len/2,0,p);return p}
+const legs=[limb(-.15,.85,.82,.09,skin),limb(.15,.85,.82,.09,skin)],arms=[limb(-.28,1.7,.7,.06,skin),limb(.28,1.7,.7,.06,skin)];
+girl.position.set(0,0,17);
+// happy birthday, tones only
+let ac,vol,timer;
+const N={g:392,a:440,b:494,c:523,d:587,e:659,f:698,h:784};
+const SONG="g.75 g.25 a1 g1 c1 b2 g.75 g.25 a1 g1 d1 c2 g.75 g.25 h1 e1 c1 b1 a1 f.75 f.25 e1 c1 d1 c2";
+function play(){let t=ac.currentTime+.1;for(const s of SONG.split(' ')){const d=+s.slice(1)*.5,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=N[s[0]];g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.18,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(vol);o.start(t);o.stop(t+d);t+=d}timer=setTimeout(play,(t-ac.currentTime+2)*1000)}
+const $=s=>document.querySelector(s);
+$('#start button').onclick=()=>{$('#start').style.display='none';ac=new(window.AudioContext||window.webkitAudioContext)();vol=ac.createGain();vol.connect(ac.destination);play();
+ vid.play().then(()=>{vid.pause();vid.currentTime=0.1}).catch(()=>{})};
+// joystick
+let jx=0,jy=0,pid=null;const joy=$('#joy'),knob=$('#knob');
+function move(e){const r=joy.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45;const l=Math.max(1,Math.hypot(x,y));jx=x/l;jy=y/l;knob.style.transform=`translate(${jx*40}px,${jy*40}px)`}
+joy.onpointerdown=e=>{pid=e.pointerId;joy.setPointerCapture(pid);move(e)};
+joy.onpointermove=e=>{if(e.pointerId===pid)move(e)};
+joy.onpointerup=joy.onpointercancel=()=>{pid=null;jx=jy=0;knob.style.transform=''};
+// tap a photo
+const ray=new T.Raycaster();
+R.domElement.addEventListener('click',e=>{ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
+ const h=ray.intersectObjects(scene.children,true)[0],f=h&&h.object.userData.f;if(!f)return;
+ $('#view img').src=PHOTOS[f.id];$('#view p').textContent=MSG[f.id]||"I love you.";$('#view').style.display='flex';jx=jy=0});
+$('#view button').onclick=()=>$('#view').style.display='none';
+// your final message: edit this
+const FINAL="You found every heart, though you've had mine all along. I hope this year is as lovely as you are. I love you.";
+const hs=new T.Shape();hs.moveTo(0,-.3);hs.bezierCurveTo(-.55,.05,-.3,.45,0,.18);hs.bezierCurveTo(.3,.45,.55,.05,0,-.3);
+const hg=new T.ExtrudeGeometry(hs,{depth:.1,bevelEnabled:false}),hm=new T.MeshBasicMaterial({color:0xff4d7d});
+const hearts=[[-9,9],[4.8,-7],[-4.8,-19],[4.8,-31],[-4.8,-43],[0,-55],[4.5,-69]].map(([x,z])=>add(hg,hm,x,.9,z));
+let found=0;
+function chime(){[784,988,1175].forEach((f,i)=>{const t=ac.currentTime+i*.09,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.3)})}
+function collect(p,now){for(const h of hearts){h.rotation.y=now/600;if(h.visible&&Math.hypot(p.x-h.position.x,p.z-h.position.z)<1){h.visible=false;found++;$('#count').textContent='♥ '+found+' / 7';if(ac)chime();
+ if(found==7){jx=jy=0;$('#end p').textContent=FINAL;$('#end').style.display='flex'}}}}
+$('#end button').onclick=()=>$('#end').style.display='none';
+let dir=0,sit=false,armed=true,walk=0,last=performance.now();
+const look=new T.Vector3(0,1.6,12);cam.position.set(0,4,25);
+function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000,.05);last=now;
+ const p=girl.position,push=Math.hypot(jx,jy);
+ if(sit){if(push>.5){sit=false;armed=false;p.set(0,0,BZ+1.8);dir=Math.PI;vid.pause();if(vol)vol.gain.value=1}}
+ else{dir-=jx*2.2*dt;const v=-jy*(jy<0?4.5:2.5)*dt,ox=p.x,oz=p.z;
+  p.x-=Math.sin(dir)*v;p.z-=Math.cos(dir)*v;
+  const lim=p.z<0?5.1:11;p.x=Math.max(-lim,Math.min(lim,p.x));p.z=Math.max(END+2,Math.min(21,p.z));
+  if(Math.abs(p.z)<1.4&&Math.abs(p.x)>1.5){p.x=ox;p.z=oz}
+  walk+=v*3;const a=Math.abs(jy)>.1?Math.sin(walk)*.6:0;
+  legs[0].rotation.x=a;legs[1].rotation.x=-a;arms[0].rotation.x=-a;arms[1].rotation.x=a;
+  girl.rotation.y=dir;p.y=0;
+  const db=Math.hypot(p.x,p.z-BZ);if(db>3)armed=true;
+  // walking up to the bench sits her down
+  if(armed&&db<1.5){sit=true;p.set(0,-.2,BZ);girl.rotation.y=0;legs.forEach(l=>l.rotation.x=Math.PI/2);arms.forEach(a=>a.rotation.x=.3);
+   vid.currentTime=0;vid.play().catch(()=>{});if(vol)vol.gain.value=0}}
+ let want,aim;
+ if(sit){want=new T.Vector3(1.6,3.2,BZ+4.2);aim=new T.Vector3(0,2.2,END)}
+ else{want=new T.Vector3(p.x+Math.sin(dir)*4.5,3.4,p.z+Math.cos(dir)*4.5);
+  if(p.z<0){want.x=Math.max(-5.6,Math.min(5.6,want.x));want.z=Math.max(END+.6,want.z)}
+  aim=new T.Vector3(p.x-Math.sin(dir)*2,1.6,p.z-Math.cos(dir)*2)}
+ collect(p,now);
+ const k=1-Math.exp(-6*dt);cam.position.lerp(want,k);look.lerp(aim,k);cam.lookAt(look);
+ front.visible=!(p.z<-.5&&cam.position.z>-.5);
+ let near=null,best=3.2;for(const f of frames){const d=Math.hypot(p.x-f.x,p.z-f.z);if(d<best){best=d;near=f}}
+ const text=sit?"Sit with me for a while. Push the joystick to stand up.":near?MSG[near.id]||"I love you.":"";
+ const m=$('#msg');if(m.textContent!==text)m.textContent=text;m.style.display=text?'block':'none';
+ R.render(scene,cam)}
+requestAnimationFrame(tick);
+</script></body></html>
